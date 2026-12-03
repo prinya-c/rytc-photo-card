@@ -54,6 +54,7 @@ button { cursor: pointer; border: 0; }
 .control-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .primary-button, .secondary-button, .ghost-button { display: inline-flex; justify-content: center; align-items: center; min-height: 43px; padding: 0 15px; border-radius: 13px; font-size: .78rem; font-weight: 800; }
 .primary-button { background: #17804a; color: #fff; }
+.danger-button { display: inline-flex; justify-content: center; align-items: center; min-height: 43px; padding: 0 15px; border: 0; border-radius: 13px; background: #b83232; color: #fff; font-size: .78rem; font-weight: 800; }
 .secondary-button { background: #eff9e9; color: #17804a; }
 .ghost-button { background: rgba(255,255,255,.88); color: #173b2b; }
 .secondary-button input { display: none; }
@@ -578,6 +579,7 @@ footer { padding: 35px 0 0; color: #95a197; font-size: .72rem; text-align: cente
 .template-slot-controls legend { grid-column: 1 / -1; color: #173b2b; font-size: .72rem; font-weight: 900; }
 .template-slot-controls fieldset .ghost-button { grid-column: 1 / -1; justify-self: start; }
 .template-manager-empty { display: grid; min-height: 260px; place-items: center; color: #7c8d7f; text-align: center; }
+.template-editor-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 @media (max-width: 680px) { .template-upload-form, .template-editor { grid-template-columns: 1fr; } .template-upload-panel { margin-top: 12px; } .template-slot-controls fieldset { grid-template-columns: repeat(2, 1fr); } }
 
 /* Camera action positions v0.9.1: keep edge controls from overlapping */
