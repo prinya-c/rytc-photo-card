@@ -300,6 +300,9 @@ function handleTemplateDelete(body) {
     const folder = DriveApp.getFolderById(folderId);
     const metadataFile = findTemplateMetadataFile(folder, body.templateId, body.metadataFileId);
     if (!metadataFile) throw createError("ไม่พบไฟล์ JSON ของ Template ที่ต้องการลบ", "TEMPLATE_NOT_FOUND", false);
+    if (!fileBelongsToFolder(metadataFile, folderId)) {
+      throw createError("ไฟล์ข้อมูล Template ไม่ได้อยู่ในโฟลเดอร์ Template ที่กำหนด", "TEMPLATE_METADATA_FOLDER_MISMATCH", false);
+    }
 
     let metadata;
     try {
