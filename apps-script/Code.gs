@@ -1,5 +1,5 @@
 const CONFIG = {
-  folderId: "12lwFHPzuO4rWUmHRzxjSOQ-RBde6LYB_",
+  folderId: "100C5yAwEZpUsxg_Rvj40fr_dNSu2j27U",
   templateFolderId: "19pphOccOvJWxPbqs9NSzcmaptLlUKc29",
   folderProperty: "DRIVE_FOLDER_ID",
   maxBytes: 8 * 1024 * 1024,
@@ -75,6 +75,9 @@ function doPost(event) {
     }
     if (body.action === "updateTemplate") {
       return handleTemplateUpdate(body);
+    }
+    if (body.action === "deleteTemplate") {
+      return handleTemplateDelete(body);
     }
 
     validatePayload(body);
@@ -278,6 +281,70 @@ function handleTemplateUpdate(body) {
   });
 }
 
+function handleTemplateDelete(body) {
+  validateTemplateDeletePayload(body);
+  const properties = PropertiesService.getScriptProperties();
+  const folderId = CONFIG.templateFolderId || properties.getProperty("TEMPLATE_FOLDER_ID");
+  if (!folderId) throw createError("ยังไม่ได้ตั้งค่า Template Folder ID", "FOLDER_NOT_CONFIGURED", false);
+
+  const lock = LockService.getScriptLock();
+  let lockAcquired = false;
+  try {
+    try {
+      lock.waitLock(CONFIG.lockTimeoutMs);
+      lockAcquired = true;
+    } catch (lockError) {
+      throw createError("ระบบกำลังประมวลผลคำขออื่น กรุณาลองใหม่อีกครั้ง", "LOCK_TIMEOUT", true);
+    }
+
+    const folder = DriveApp.getFolderById(folderId);
+    const metadataFile = findTemplateMetadataFile(folder, body.templateId, body.metadataFileId);
+    if (!metadataFile) throw createError("ไม่พบไฟล์ JSON ของ Template ที่ต้องการลบ", "TEMPLATE_NOT_FOUND", false);
+
+    let metadata;
+    try {
+      metadata = JSON.parse(metadataFile.getBlob().getDataAsString("UTF-8"));
+    } catch (error) {
+      throw createError("ไฟล์ JSON ของ Template ไม่ถูกต้อง", "INVALID_TEMPLATE_METADATA", false);
+    }
+    if (!metadata || metadata.id !== body.templateId) {
+      throw createError("รหัส Template ไม่ตรงกับไฟล์ JSON", "TEMPLATE_ID_MISMATCH", false);
+    }
+
+    const imageFileId = metadata.imageFileId || extractDriveFileId(metadata.imageUrl);
+    if (!imageFileId) throw createError("ไม่พบไฟล์ภาพของ Template", "TEMPLATE_IMAGE_NOT_FOUND", false);
+
+    let imageFile;
+    try {
+      imageFile = DriveApp.getFileById(imageFileId);
+    } catch (error) {
+      throw createError("ไม่สามารถเข้าถึงไฟล์ภาพของ Template ได้", "TEMPLATE_IMAGE_ACCESS_FAILED", false);
+    }
+    if (!fileBelongsToFolder(imageFile, folderId)) {
+      throw createError("ไฟล์ภาพไม่ได้อยู่ในโฟลเดอร์ Template ที่กำหนด", "TEMPLATE_IMAGE_FOLDER_MISMATCH", false);
+    }
+
+    imageFile.setTrashed(true);
+    metadataFile.setTrashed(true);
+
+    return jsonResponse({
+      success: true,
+      templateId: body.templateId,
+      name: metadata.name || body.templateId,
+      trashedFiles: 2,
+      message: "ย้ายไฟล์ Template ไปที่ถังขยะ Google Drive แล้ว"
+    });
+  } finally {
+    if (lockAcquired) {
+      try {
+        lock.releaseLock();
+      } catch (releaseError) {
+        console.error("ไม่สามารถปล่อย Script Lock ได้", releaseError);
+      }
+    }
+  }
+}
+
 function findTemplateMetadataFile(folder, templateId, metadataFileId) {
   if (metadataFileId) {
     try {
@@ -301,12 +368,29 @@ function findTemplateMetadataFile(folder, templateId, metadataFileId) {
   return null;
 }
 
+function fileBelongsToFolder(file, folderId) {
+  const parents = file.getParents();
+  while (parents.hasNext()) {
+    if (parents.next().getId() === folderId) return true;
+  }
+  return false;
+}
+
 function validateTemplateUpdatePayload(body) {
   if (!body || !body.templateId || !body.template) {
     throw createError("ข้อมูลการแก้ไข Template ไม่ครบถ้วน", "INVALID_TEMPLATE_UPDATE", false);
   }
   if (!body.template.name || !body.template.width || !body.template.height || !Array.isArray(body.template.slots)) {
     throw createError("กรุณาระบุชื่อ ขนาด และช่องรูปของ Template", "INVALID_TEMPLATE_UPDATE", false);
+  }
+}
+
+function validateTemplateDeletePayload(body) {
+  if (!body || !body.templateId || typeof body.templateId !== "string") {
+    throw createError("ไม่พบรหัส Template ที่ต้องการลบ", "INVALID_TEMPLATE_DELETE", false);
+  }
+  if (body.metadataFileId && typeof body.metadataFileId !== "string") {
+    throw createError("รหัสไฟล์ Metadata ไม่ถูกต้อง", "INVALID_TEMPLATE_DELETE", false);
   }
 }
 
