@@ -904,10 +904,6 @@ function App() {
     const context = canvas.getContext("2d");
     context.imageSmoothingEnabled = true;
     context.imageSmoothingQuality = "high";
-    if (facingMode === "user") {
-      context.translate(size, 0);
-      context.scale(-1, 1);
-    }
     context.drawImage(video, sourceX, sourceY, size, size, 0, 0, size, size);
     const dataUrl = canvas.toDataURL("image/jpeg", 0.92);
     const nextPhotos = replacePhotoAt(slotIndex, dataUrl);
