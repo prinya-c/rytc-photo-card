@@ -537,6 +537,41 @@ function TemplateEditorPage({ onSwitchToUpload }) {
     }
   }
 
+  async function deleteTemplate() {
+    if (!selectedTemplate || busy) return;
+    const confirmed = window.confirm(
+      "ต้องการลบ Template \"" + selectedTemplate.name + "\" ใช่หรือไม่?\n\nไฟล์ภาพและข้อมูล Template จะถูกย้ายไปที่ถังขยะ Google Drive"
+    );
+    if (!confirmed) return;
+    if (!UPLOAD_ENDPOINT) { setStatus("ยังไม่ได้ตั้งค่า Google Apps Script Upload API"); return; }
+
+    setBusy(true);
+    setStatus("กำลังย้าย Template ไปที่ถังขยะ Google Drive...");
+    try {
+      const response = await fetch(UPLOAD_ENDPOINT, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({
+          action: "deleteTemplate",
+          requestId: "RYTC_TEMPLATE_DELETE_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8),
+          templateId: selectedTemplate.id,
+          metadataFileId: selectedTemplate.metadataFileId || ""
+        })
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success) throw new Error(result.message || "ลบ Template ไม่สำเร็จ");
+
+      const refreshed = await loadTemplates();
+      setTemplates(refreshed);
+      setSelectedId(refreshed[0]?.id || "");
+      setStatus("ลบ Template \"" + (result.name || selectedTemplate.name) + "\" สำเร็จแล้ว");
+    } catch (error) {
+      setStatus(error.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return <main className="app-shell template-upload-page">
     <header className="app-header"><div className="brand"><div className="brand-mark">RY</div><div><strong>RAYONG TECHNICAL COLLEGE</strong><span>RYTC Photo Card · Template Manager</span></div></div><div className="template-manager-actions"><button className="secondary-button" type="button" onClick={onSwitchToUpload}>เพิ่ม Template ใหม่</button><a className="secondary-button" href="./">กลับหน้าหลัก</a></div></header>
     <section className="panel template-upload-panel">
@@ -544,7 +579,10 @@ function TemplateEditorPage({ onSwitchToUpload }) {
       {loading ? <div className="template-manager-empty">กำลังโหลดรายการ Template...</div> : !templates.length ? <div className="template-manager-empty">ยังไม่พบ Template ใน Google Drive</div> : <>
         <label className="template-select-label">เลือก Template<select value={selectedId} onChange={(event) => setSelectedId(event.target.value)}>{templates.map((item) => <option key={item.id} value={item.id}>{item.name} · {item.slots.length} ช่อง</option>)}</select></label>
         {selectedTemplate && <div className="template-editor"><div ref={previewRef} className="template-editor-preview editable-template-preview"><img src={selectedTemplate.asset} alt={selectedTemplate.name} />{slots.map((slot, index) => <div key={index} className={"template-slot-outline editable-slot " + (activeSlot === index ? "active" : "")} style={{ left: (slot.x / dimensions.width * 100) + "%", top: (slot.y / dimensions.height * 100) + "%", width: (slot.width / dimensions.width * 100) + "%", height: (slot.height / dimensions.height * 100) + "%" }} onPointerDown={(event) => beginSlotGesture(event, index, "move")}><span>{index + 1}</span><button className="template-slot-resize" type="button" aria-label={"ปรับขนาดช่องที่ " + (index + 1)} onPointerDown={(event) => beginSlotGesture(event, index, "resize")}>↘</button></div>)}</div><div className="template-slot-controls"><p>ขนาดจริง: {dimensions.width} × {dimensions.height} px · {slots.length} ช่อง</p><p className="template-editor-help">ลากกรอบเพื่อย้ายตำแหน่ง · ลากมุมขวาล่างเพื่อปรับขนาด</p><button className="secondary-button" type="button" onClick={addSlot}>+ เพิ่มช่องรูป</button>{slots.map((slot, index) => <fieldset className={activeSlot === index ? "active" : ""} key={index} onClick={() => setActiveSlot(index)}><legend>ช่องที่ {index + 1}</legend>{["x", "y", "width", "height"].map((key) => <label key={key}>{key}<input type="number" min="0" value={slot[key]} onChange={(event) => updateSlot(index, key, event.target.value)} /></label>)}<button className="ghost-button" type="button" onClick={() => { setSlots((items) => items.filter((_, slotIndex) => slotIndex !== index)); setActiveSlot(Math.max(0, Math.min(activeSlot, slots.length - 2))); }}>ลบช่อง</button></fieldset>)}</div></div>}
-        <button className="primary-button" disabled={busy} onClick={saveTemplate}>{busy ? "กำลังบันทึก..." : "บันทึกตำแหน่ง Template"}</button>
+        <div className="template-editor-actions">
+          <button className="primary-button" disabled={busy} onClick={saveTemplate}>{busy ? "กำลังบันทึก..." : "บันทึกตำแหน่ง Template"}</button>
+          <button className="danger-button" disabled={busy} onClick={deleteTemplate}>ลบ Template นี้</button>
+        </div>
       </>}
       <p className="status-message">{status}</p>
     </section><footer>วิทยาลัยเทคนิคระยอง · RYTC Photo Card · {APP_VERSION}</footer>
